@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zero Watches</title>
+  <style>
+    * {box-sizing:border-box;margin:0;padding:0;font-family:Arial, sans-serif}
+    body {background:#f9f9f9;color:#333;line-height:1.4}
+    header {text-align:center;padding:2rem 1rem;background:#111;color:#fff;position:relative}
+    header h1{font-size:2.2rem;margin-bottom:6px}
+    header p{color:#ccc}
+    .admin-btn {position:absolute;top:14px;right:16px;background:#fff;color:#111;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    main{padding:1rem 0}
+    .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem;padding:2rem}
+    .product-card{background:#fff;border-radius:12px;padding:1rem;text-align:center;box-shadow:0 4px 10px rgba(0,0,0,.08);transition:transform .18s}
+    .product-card:hover{transform:translateY(-6px)}
+    .product-card img{width:100%;height:250px;object-fit:cover;border-radius:12px}
+    .product-card h3{margin:1rem 0 .4rem}
+    .product-card p{color:#555;margin-bottom:.8rem}
+    .buy-btn{background:#111;color:#fff;border:none;padding:.5rem 1rem;border-radius:8px;cursor:pointer}
+    footer{text-align:center;padding:1rem;background:#111;color:#fff;margin-top:2rem}
+
+    /* Admin / Login / Panels */
+    #login-box,#admin-panel{display:none;max-width:920px;margin:1.5rem auto;background:#fff;padding:1rem;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+    #login-box input{width:100%;padding:.6rem;margin-bottom:.6rem;border:1px solid #ddd;border-radius:8px}
+    #admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem}
+    .tab-btn{padding:.5rem .8rem;border-radius:8px;border:1px solid #ddd;background:#f6f6f6;cursor:pointer}
+    .tab-btn.active{background:#111;color:#fff;border-color:#111}
+    .admin-section{display:none}
+    .admin-section.active{display:block}
+    .admin-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem}
+    .admin-controls input{padding:.6rem;border:1px solid #ddd;border-radius:8px}
+    .admin-controls button{padding:.6rem 1rem;border:none;border-radius:8px;background:#111;color:#fff;cursor:pointer}
+
+    /* Orders list */
+    .orders-list{width:100%;overflow:auto}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:.6rem;border-bottom:1px solid #eee;text-align:left;font-size:.95rem}
+    th{background:#fafafa}
+    .status-badge{padding:4px 8px;border-radius:999px;font-size:.8rem}
+    .status-pending{background:#fff3cd;color:#856404;border:1px solid #ffecb5}
+    .status-sent{background:#d1e7dd;color:#0f5132;border:1px solid #c7eed5}
+
+    /* Modal order form */
+    .modal {display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:1rem;z-index:999}
+    .modal.open{display:flex}
+    .modal-card{background:#fff;padding:1rem;border-radius:12px;max-width:480px;width:100%;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+    .modal-card h3{margin-bottom:.6rem}
+    .modal-card input, .modal-card textarea{width:100%;padding:.6rem;margin-bottom:.6rem;border:1px solid #ddd;border-radius:8px}
+    .row {display:flex;gap:.6rem}
+    .row .col {flex:1}
+
+    /* small screens tweaks */
+    @media (max-width:480px){
+      header h1{font-size:1.6rem}
+      .product-card img{height:200px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Zero Watches</h1>
+    <p>أفضل الساعات العصرية</p>
+    <button class="admin-btn" onclick="showLogin()">لوحة التحكم (<span id="orders-count-badge">0</span>)</button>
+  </header>
+
+  <main>
+    <div class="products" id="products"></div>
+
+    <!-- Login box -->
+    <div id="login-box">
+      <h3 style="text-align:center;margin-bottom:8px">تسجيل دخول لوحة التحكم</h3>
+      <input id="admin-password" type="password" placeholder="أدخل كلمة السر">
+      <div style="display:flex;gap:.6rem">
+        <button style="flex:1" onclick="checkPassword()">دخول</button>
+        <button style="flex:1;background:#777;color:#fff" onclick="closeLogin()">إلغاء</button>
+      </div>
+    </div>
+
+    <!-- Admin panel -->
+    <div id="admin-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">لوحة التحكم</h2>
+        <div>
+          <button style="margin-left:8px;background:#c00;padding:.5rem 8px;border-radius:8px;border:none;color:#fff;cursor:pointer" onclick="logout()">تسجيل خروج</button>
+        </div>
+      </div>
+
+      <div id="admin-tabs">
+        <button class="tab-btn active" data-tab="products-tab" onclick="switchTab(event)">المنتجات</button>
+        <button class="tab-btn" data-tab="orders-tab" onclick="switchTab(event)">الطلبات (<span id="orders-count">0</span>)</button>
+      </div>
+
+      <!-- Products tab -->
+      <div id="products-tab" class="admin-section active">
+        <div class="admin-controls">
+          <input id="product-name" placeholder="اسم الساعة">
+          <input id="product-price" placeholder="السعر (مثال: 2500 ج)">
+          <input id="product-image" placeholder="رابط الصورة (مثال: images/watch1.jpg)">
+          <button onclick="addProduct()">➕ إضافة</button>
+        </div>
+
+        <div style="margin-top:8px">
+          <p><strong>قائمة المنتجات الحالية:</strong></p>
+          <div class="orders-list" id="products-list"></div>
+        </div>
+      </div>
+
+      <!-- Orders tab -->
+      <div id="orders-tab" class="admin-section">
+        <p><strong>الطلبات الواردة:</strong></p>
+        <div class="orders-list" id="orders-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer><p>© 2025 Zero Watches</p></footer>
+
+  <!-- Order form modal -->
+  <div id="order-modal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>إتمام الطلب</h3>
+      <p id="order-product-info" style="margin-bottom:.6rem"></p>
+      <input id="cust-name" placeholder="الاسم الكامل">
+      <input id="cust-phone" placeholder="رقم التليفون">
+      <textarea id="cust-address" placeholder="العنوان (شارع، منطقة، تفاصيل)"></textarea>
+      <div style="display:flex;gap:.6rem">
+        <button style="flex:1" onclick="submitOrder()">إرسال الطلب</button>
+        <button style="flex:1;background:#777;color:#fff" onclick="closeModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***** إعدادات بسيطة *****/
+    const ADMIN_PASSWORD = "1234"; // غيّرها هنا لكلمة سر خاصة
+    // مفاتيح التخزين المحلي
+    const PRODUCTS_KEY = 'zw_products';
+    const ORDERS_KEY = 'zw_orders';
+
+    /***** بيانات مبدئية: توليد 8 صور افتراضية (يمكن إضافة حتى 50 كما تريد) *****/
+    let products = JSON.parse(localStorage.getItem(PRODUCTS_KEY)) || [];
+    if (products.length === 0) {
+      // إذا ما كان فيه منتجات محفوظة نولّد 8 أمثلة (يمكنك تغيير العدد)
+      for (let i = 1; i <= 8; i++) {
+        products.push({
+          name: `ساعة رقم ${i}`,
+          price: `${2000 + i * 10} ج`,
+          image: `images/watch${i}.jpg`
+        });
+      }
+      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+    }
+
+    let orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
+
+    const productsContainer = document.getElementById('products');
+    const productsListDiv = document.getElementById('products-list');
+    const ordersListDiv = document.getElementById('orders-list');
+    const ordersCountSpan = document.getElementById('orders-count');
+    const ordersBadge = document.getElementById('orders-count-badge');
+
+    /***** رندر المنتجات على الصفحة الرئيسية *****/
+    function renderProducts() {
+      productsContainer.innerHTML = '';
+      products.forEach((p, idx) => {
+        const card = document.createElement('div');
+        card.className = 'product-card';
+        card.innerHTML = `
+          <img src="${p.image}" alt="${escapeHtml(p.name)}" onerror="this.src='https://via.placeholder.com/400x300?text=No+Image'">
+          <h3>${escapeHtml(p.name)}</h3>
+          <p>${escapeHtml(p.price)}</p>
+          <button class="buy-btn" onclick="openOrderModal(${idx})">اشتري الآن</button>
+        `;
+        productsContainer.appendChild(card);
+      });
+    }
+
+    /***** رندر قائمة المنتجات في لوحة التحكم (مع زر حذف) *****/
+    function renderProductsList() {
+      if (!productsListDiv) return;
+      if (products.length === 0) {
+        productsListDiv.innerHTML = '<p>لا توجد منتجات حالياً.</p>';
+        return;
+      }
+      let html = '<table><thead><tr><th>الصورة</th><th>الاسم</th><th>السعر</th><th>إجراءات</th></tr></thead><tbody>';
+      products.forEach((p, i) => {
+        html += `<tr>
+          <td style="width:90px"><img src="${p.image}" alt="${escapeHtml(p.name)}" style="width:80px;height:50px;object-fit:cover;border-radius:6px" onerror="this.src='https://via.placeholder.com/80x50?text=No'"></td>
+          <td>${escapeHtml(p.name)}</td>
+          <td>${escapeHtml(p.price)}</td>
+          <td><button onclick="deleteProduct(${i})" style="background:#c00;color:#fff;border:none;padding:6px 8px;border-radius:6px;cursor:pointer">حذف</button></td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      productsListDiv.innerHTML = html;
+    }
+
+    /***** رندر الطلبات في لوحة التحكم *****/
+    function renderOrders() {
+      ordersListDiv.innerHTML = '';
+      if (orders.length === 0) {
+        ordersListDiv.innerHTML = '<p>لا توجد طلبات حالياً.</p>';
+        ordersCountSpan.textContent = '0';
+        ordersBadge.textContent = '0';
+        return;
+      }
+
+      ordersCountSpan.textContent = orders.length;
+      ordersBadge.textContent = orders.length;
+
+      let html = '<table><thead><tr><th>الطلب</th><th>الزبون</th><th>العنوان</th><th>التليفون</th><th>تاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
+      orders.forEach((o, i) => {
+        html += `<tr>
+          <td>${escapeHtml(o.productName)}<br><small>${escapeHtml(o.productPrice)}</small></td>
+          <td>${escapeHtml(o.name)}</td>
+          <td>${escapeHtml(o.address)}</td>
+          <td>${escapeHtml(o.phone)}</td>
+          <td>${new Date(o.createdAt).toLocaleString('ar-EG')}</td>
+          <td>${o.status === 'sent' ? '<span class="status-badge status-sent">مُرسلة</span>' : '<span class="status-badge status-pending">قيد الانتظار</span>'}</td>
+          <td>
+            ${o.status !== 'sent' ? `<button onclick="markAsSent(${i})" style="padding:6px;border-radius:6px;border:none;cursor:pointer">✔ تم الإرسال</button>` : ''}
+            <button onclick="deleteOrder(${i})" style="background:#c00;color:#fff;border:none;padding:6px 8px;border-radius:6px;cursor:pointer;margin-left:6px">حذف</button>
+          </td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      ordersListDiv.innerHTML = html;
+    }
+
+    /***** وظائف منتجات (إضافة - حذف) *****/
+    function addProduct() {
+      const name = document.getElementById('product-name').value.trim();
+      const price = document.getElementById('product-price').value.trim();
+      const image = document.getElementById('product-image').value.trim();
+      if (!name || !price || !image) {
+        alert('⚠️ من فضلك أدخل اسم و سعر و رابط الصورة');
+        return;
+      }
+      products.push({ name, price, image });
+      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+      document.getElementById('product-name').value = '';
+      document.getElementById('product-price').value = '';
+      document.getElementById('product-image').value = '';
+      renderProducts();
+      renderProductsList();
+      alert('✅ تم إضافة المنتج');
+    }
+
+    function deleteProduct(index) {
+      if (!confirm('هل أنت متأكد أنك تريد حذف هذا المنتج؟')) return;
+      products.splice(index,1);
+      localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+      renderProducts();
+      renderProductsList();
+    }
+
+    /***** نافذة الطلب (Modal) *****/
+    let selectedProductIndex = null;
+    function openOrderModal(index) {
+      selectedProductIndex = index;
+      const p = products[index];
+      document.getElementById('order-product-info').textContent = `${p.name} — ${p.price}`;
+      document.getElementById('cust-name').value = '';
+      document.getElementById('cust-phone').value = '';
+      document.getElementById('cust-address').value = '';
+      document.getElementById('order-modal').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('order-modal').classList.remove('open');
+    }
+    function submitOrder() {
+      const name = document.getElementById('cust-name').value.trim();
+      const phone = document.getElementById('cust-phone').value.trim();
+      const address = document.getElementById('cust-address').value.trim();
+      if (!name || !phone || !address) {
+        alert('⚠️ من فضلك املأ كل الحقول');
+        return;
+      }
+      if (selectedProductIndex === null) {
+        alert('حدث خطأ، حاول مرة أخرى');
+        return;
+      }
+      const product = products[selectedProductIndex];
+      const order = {
+        id: 'ord_' + Date.now(),
+        productName: product.name,
+        productPrice: product.price,
+        name, phone, address,
+        status: 'pending',
+        createdAt: Date.now()
+      };
+      orders.unshift(order); // أحدث في المقدمة
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+      closeModal();
+      renderOrders();
+      alert('✅ تم إرسال الطلب! سيقوم صاحب المتجر بالتواصل معك قريباً.');
+    }
+
+    /***** أوامر الطلبات (وضع كمرسل - حذف) *****/
+    function markAsSent(index) {
+      if (!confirm('هل تأكدت أنك أرسلت الطلب؟ سيتم تغيير حالته إلى "مُرسلة".')) return;
+      orders[index].status = 'sent';
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+      renderOrders();
+    }
+    function deleteOrder(index) {
+      if (!confirm('هل تريد حذف هذا الطلب نهائياً؟')) return;
+      orders.splice(index,1);
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+      renderOrders();
+    }
+
+    /***** admin / login UI *****/
+    function showLogin() {
+      document.getElementById('login-box').style.display = 'block';
+      // scroll to login box
+      document.getElementById('login-box').scrollIntoView({behavior:'smooth'});
+    }
+    function closeLogin() {
+      document.getElementById('login-box').style.display = 'none';
+      document.getElementById('admin-password').value = '';
+    }
+    function checkPassword() {
+      const pass = document.getElementById('admin-password').value;
+      if (pass === ADMIN_PASSWORD) {
+        document.getElementById('login-box').style.display = 'none';
+        document.getElementById('admin-panel').style.display = 'block';
+        renderProductsList();
+        renderOrders();
+        // scroll to admin panel
+        document.getElementById('admin-panel').scrollIntoView({behavior:'smooth'});
+      } else {
+        alert('❌ كلمة السر غير صحيحة');
+      }
+    }
+    function logout() {
+      document.getElementById('admin-panel').style.display = 'none';
+      document.getElementById('admin-password').value = '';
+    }
+    function switchTab(e) {
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      tabBtns.forEach(b => b.classList.remove('active'));
+      e.currentTarget.classList.add('active');
+      const tab = e.currentTarget.getAttribute('data-tab');
+      document.querySelectorAll('.admin-section').forEach(sec => sec.classList.remove('active'));
+      document.getElementById(tab).classList.add('active');
+      // rerender
+      if (tab === 'orders-tab') renderOrders();
+      if (tab === 'products-tab') renderProductsList();
+    }
+
+    /***** مفيد: تحديث عداد الطلبات الظاهر في الزاوية *****/
+    function updateOrdersBadge() {
+      const n = orders.length || 0;
+      ordersBadge.textContent = n;
+    }
+
+    /***** أدوات صغيرة *****/
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /***** تشغيل أولي *****/
+    renderProducts();
+    renderProductsList();
+    renderOrders();
+    updateOrdersBadge();
+
+    // تحديث العداد لو افتح الموقع في تبويب آخر أو تغير localStorage
+    window.addEventListener('storage', () => {
+      products = JSON.parse(localStorage.getItem(PRODUCTS_KEY)) || products;
+      orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || orders;
+      renderProducts();
+      renderProductsList();
+      renderOrders();
+      updateOrdersBadge();
+    });
+
+  </script>
+</body>
+</html>
